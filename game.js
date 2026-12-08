@@ -1,0 +1,128 @@
+const weapons = {Knight:['Longsword','Spear'], Archer:['Longbow','Crossbow']};
+const descriptions = {
+ Longsword:'Riposte cards · Challenge the Red Knight in single combat.',
+ Spear:'Reach cards · Hold a contested lane for less stamina.',
+ Longbow:'Volley cards · Spend two arrows to contest a whole wave.',
+ Crossbow:'Heavy bolt cards · Fire one loaded bolt, then find time to reload.'
+};
+function recruit(role, weapon) {
+ return {role,weapon,turn:0,hp:3,stamina:3,ammo:weapon==='Longbow'?5:3,loaded:true,log:[]};
+}
+function encounter(s) {
+ const sword=s.weapon==='Longsword', bow=s.weapon==='Longbow';
+ const card=(name,result,effects={},available=true)=>({name,result,effects,available});
+ const scene=(title,report,reading,...cards)=>({title,report,reading,cards:cards.filter(Boolean)});
+ if(s.role==='Knight') switch(s.turn){
+ case 0:return scene('The broken stair','The red shields are giving ground, though their banner still flies above the stair. Sergeant Wren is holding the landing. Beyond him, the ram rolls towards the gate.','Although the shields yield ground, the banner tells you that the stair is still contested.',
+ card(sword?'Guard Wren’s flank · 1 stamina':'Play Reach beside Wren','Your two blue shields remain together. Wren can lead a sortie at the next bell.',{ally:true,stamina:sword?-1:0}),
+ card('Contest the red banner','You seize the landing and rally the watch. Wren takes the other stair and loses touch with you.',{rally:true}));
+ case 1:return scene('The ram beneath the arch',s.ally?'Wren offers to lead a sortie, provided you hold the blue banner here. The gate crew could also delay the ram, though doing so would exhaust their guard.':'Wren is on the far stair. The gate crew can delay the ram if you take their watch. Your captured banner has bought a moment to recover instead.', 'Delay buys one extra passage through the side door later in the siege.',
+ s.ally&&card('Give Wren the sortie','The ram stalls. Wren returns too tired to shield you in the duel.',{ram:true,tired:true}),
+ card('Take the gate watch · 2 stamina','The crew wins a whole bell. The side passage will stay open for the retreat.',{ram:true,stamina:-2},s.stamina>=2),
+ card('Recover behind the gate · +1 stamina','Your breath returns as the ram reaches the gate. Its frame blocks the side passage.',{stamina:1}));
+ case 2:return scene('The Red Knight','A red gauntlet lands at your feet. The herald promises safe passage to Wren’s company only if its champion wins the bout. Beyond the ring, the enemy banner keeps moving.','Only if sets a condition. Accepting the challenge alone earns no concession.',
+ card(sword?'Play Riposte · 1 stamina':'Play Reach · 1 stamina','Your weapon card wins the bout. The Red Knight leaves the field and his herald honours the pledge.',{champion:true,stamina:-1},s.stamina>=1),
+ s.ally&&!s.tired&&card('Call Wren into the ring','Wren takes the champion’s token in your stead. He leaves the ring exhausted.',{champion:true,tired:true}),
+ card('Break off and recover · +1 stamina','The Red Knight claims the ring and rides towards the final gate.',{stamina:1}));
+ case 3:return scene('Under the portcullis', 'The last blue company is still outside. '+(s.champion?'The herald grants them passage, but someone must open the wicket. ':'The Red Knight disputes their passage. ')+(s.ram?'The delayed ram leaves the side door clear.':'The ram has sealed the side door.'),'Still outside means the company needs a route through the gate, even after a successful duel.',
+ (s.ram||s.champion)&&card(s.ram?'Open the side passage':'Claim the herald’s pledge','The blue company forms up inside the yard. Its captain owes you a turn of aid.',{company:true}),
+ card(sword?'Guard the crossing · 2 stamina':'Hold the crossing · 1 stamina','The company makes it through. You spend the last moments of the watch defending the arch.',{company:true,stamina:sword?-2:-1},s.stamina>=(sword?2:1)),
+ card('Drop the iron grate','The grate holds for another bell. The company takes the mountain road and leaves the battle.',{bar:true}));
+ case 4:return scene('The fifth bell',s.ram||s.bar?'The gate stands. The enemy calls up its last wave. You can contest the outer ward or give it up to prepare the keep.':'The gate splinters. The blue banner falls back to the inner yard. One bell remains to prepare a final stand.','To concede the outer ward is to give up that ground deliberately. The keep can still hold.',
+ s.company&&card('Rally the blue company','The company takes up your standard. A fresh reserve will join the last contest.',{reserve:true}),
+ card('Contest the banner · 1 health','You take a wound, but the watch holds the banner for the last contest.',{hp:-1,rally:true}),
+ card('Fall back to the keep · recover','The outer ward is conceded. The keep doors are ready and you catch your breath.',{fallback:true,stamina:2}));
+ case 5:return finale(s);
+ }
+ switch(s.turn){
+ case 0:return scene('Under the red shields','A ladder company reaches the wall next bell unless challenged. Across the ravine a red marksman contests the gallery. You have time to challenge one banner.','Unless challenged sets a deadline. The threat you leave in play survives this bell.',
+ card(bow?'Volley at the ladder wave · 2 arrows':'Contest the ladder with a heavy bolt','The ladder company loses its banner. Only the advance guard will reach the wall.',{ladder:true,ammo:bow?-2:-1,loaded:false}),
+ card('Duel the gallery marksman','The red marksman withdraws. The gallery is yours, but a second ladder reaches the wall.',{clear:true,ammo:-1,loaded:false}));
+ case 1:return scene('The shattered gallery',(s.clear?'The gallery is clear.':'The red marksman still contests the exposed gallery.')+' A shield bearer guards the stair. He can escort you, provided someone accepts the loss of his post.','Provided introduces the price of an escort. The same shield bearer cannot guard both places.',
+ card('Claim the gallery alone'+(s.clear?'':' · 1 health'),'You reach the gallery overlooking the ram. The shield bearer stays at the stair.',{gallery:true,guard:true,hp:s.clear?0:-1,loaded:true}),
+ card('Take the escort','The shield bearer gets you to the gallery unharmed. The stair is left unguarded.',{gallery:true,loaded:true}),
+ card('Stay by the stair and recover','You prepare your weapon beside the shield bearer. The gallery remains out of reach.',{guard:true,loaded:true,stamina:1}));
+ case 2:return scene('Boots on the wall',(s.ladder?'Only the advance guard clears the parapet.':'Two red banners rise above the ladders.')+' '+(s.guard?'Your shield bearer still holds the stair.':'The shield bearer is at the gallery, too far to intervene.'),'Only limits the size of the wave. A second banner commits a second company.',
+ s.guard&&card('Rally the stair guard','Together you turn the ladder tokens back. The wall and its ammunition chest remain yours.',{wall:true}),
+ card(bow?'Play Volley · 2 arrows':'Play Heavy Bolt · 1 bolt',bow||s.ladder?'The last red banner falls back. You retain the wall.':'One banner falls back. The second claims the parapet and you withdraw to the tower.',{wall:bow||!!s.ladder,ammo:bow?-2:-1,loaded:false},s.ammo>=(bow?2:1)&&(bow||s.loaded)),
+ card('Yield the wall and ready your weapon','You bar the tower door. The red banner flies over the ammunition chest.',{loaded:true}));
+ case 3:return scene('The ram resumes',(s.wall&&s.gallery?'From the gallery you can contest the ram directly.':'Your window shows the blue sortie banner. The ram itself is out of view.')+' The sortie will advance only on your signal. Signalling commits the stair reserve.', 'Only on your signal makes the sortie conditional. The crew is waiting for a decision.',
+ s.wall&&s.gallery&&card(bow?'Contest the ram · 2 arrows':'Contest the ram · loaded bolt','The ram loses its turn. The outer gate holds into the final watch.',{ram:true,ammo:bow?-2:-1,loaded:false},s.ammo>=(bow?2:1)&&(bow||s.loaded)),
+ s.guard&&card('Signal the sortie','The reserve delays the ram. The shield bearer leaves his post to join them.',{ram:true,guard:false}),
+ card('Ready for the inner yard','Your weapon is ready when the gate gives way. The fight moves into the yard.',{loaded:true,stamina:1}));
+ case 4:return scene('One errand',(s.ram?'The gate still holds.':'The ram has breached the gate.')+' Your runner can fetch help or warn the gate company before the final bell. '+(s.wall?'The ammunition chest is accessible.':'The ammunition chest is behind the red banner.'),'Before the bell sets a deadline. The runner has time to return from one errand.',
+ s.wall&&card('Fetch ammunition','The runner returns with ammunition. You have time to ready your weapon.',{ammo:2,loaded:true}),
+ card('Call for a shield bearer','A fresh shield bearer joins you. Your weapon is ready behind the blue shield.',{reserve:true,loaded:true}),
+ card('Warn the gate company','The company reaches the keep door ahead of the red wave. Your retreat is secured.',{fallback:true}));
+ case 5:return finale(s);
+ }
+}
+function finale(s){
+ const knight=s.role==='Knight',outer=!!(s.ram||s.bar)&&!s.fallback;
+ const support=!!(s.reserve||s.rally||s.champion);
+ const armed=knight?s.stamina>=1:s.weapon==='Longbow'?s.ammo>=2:s.loaded&&s.ammo>=1;
+ const held=armed&&(support||(!knight&&s.wall));
+ const line=outer?'outer gate':s.fallback?'keep door':'inner yard';
+ return {title:'The last banner',report:'Relief horns sound beyond the '+line+'. '+(support?'A blue reserve or an earlier victory gives you the advantage. ':!knight&&s.wall?'Your company still controls the wall above the field. ':'The red company outnumbers your post. ')+(knight&&!s.champion?'The Red Knight rides with the last wave. ':'')+'One contest remains before relief arrives.',reading:'Until relief arrives sets a time limit. Both the ground held and the allies still present shape the outcome.',cards:[
+ {name:'Play '+s.weapon+' at the '+line,result:held?'The red banner falls just as the relief horns reach you.':'The last wave overwhelms your post before relief can reach it.',effects:{ending:held?(outer?'The gate holds':'The keep stands'):'The breach'},available:armed},
+ {name:s.fallback?'Secure the prepared keep door':'Withdraw to the keep door',result:s.fallback||s.company||s.guard||s.hp>=3?'The last defenders bar the keep. The outer ward falls, but the keep survives.':'Without an escort or a prepared retreat, the red banner reaches the door first.',effects:{ending:s.fallback||s.company||s.guard||s.hp>=3?'The keep stands':'The breach'},available:true}
+ ]};
+}
+const play=document.getElementById('play');
+let state;
+function setup(){
+ play.innerHTML='<h2>Choose your post</h2><p>Six bells until relief. Hold the outer gate, or save the keep when the wall falls.</p><label for="role">Company</label><select id="role"><option>Knight</option><option>Archer</option></select><label for="kit">Weapon</label><select id="kit"></select><aside id="brief"></aside><button class="gold" id="start">Enter the siege →</button>';
+ const role=play.querySelector('#role'), kit=play.querySelector('#kit');
+ function describe(){play.querySelector('#brief').textContent=descriptions[kit.value]}
+ function equip(){kit.innerHTML=weapons[role.value].map(w=>'<option>'+w+'</option>').join('');describe()}
+ equip();role.onchange=equip;kit.onchange=describe;
+ play.querySelector('#start').onclick=()=>{state=recruit(role.value,kit.value);render()};
+}
+function apply(s,card){
+ for(const [key,value] of Object.entries(card.effects)){
+ if(['hp','stamina','ammo'].includes(key))s[key]=Math.max(0,Math.min(key==='ammo'?8:3,s[key]+value));
+ else s[key]=value;
+ }
+ s.log.push(card.result);
+}
+function field(animated){
+ const canvas=play.querySelector('canvas'),p=canvas.getContext('2d');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ function paint(t){
+ p.clearRect(0,0,640,150);
+ p.fillStyle='#263943';p.fillRect(0,98,640,52);
+ for(let x=0;x<640;x+=27)p.fillRect(x,89,16,12);
+ function pawn(x,y,color,weapon,flip){
+ p.save();p.translate(x,y);p.scale(flip,1);p.fillStyle='#151f29';p.fillRect(-11,0,8,10);p.fillRect(3,0,8,10);
+ p.fillStyle=color;p.beginPath();p.moveTo(-10,-23);p.lineTo(8,-23);p.lineTo(14,2);p.lineTo(-14,2);p.fill();
+ p.fillStyle='#c6c9bc';p.fillRect(-8,-37,16,14);p.fillStyle='#212f38';p.fillRect(0,-32,9,4);p.strokeStyle='#eadab7';p.lineWidth=3;p.beginPath();
+ if(weapon==='Longbow'){p.arc(12,-16,14,-1.5,1.5);p.closePath()}else{p.moveTo(6,-8);p.lineTo(weapon==='Spear'?55:30,-32);if(weapon==='Crossbow'){p.moveTo(14,-36);p.lineTo(31,-12)}}p.stroke();p.restore()}
+ const surge=Math.sin(t*Math.PI);
+ pawn(194+surge*38,90,'#488da9',state.weapon,1);
+ if(state.ally||state.guard||state.reserve||state.company)pawn(135,93,'#50889a','Spear',1);
+ pawn(395-surge*42,90,'#af5143','Longsword',-1);
+ if(!state.champion&&!state.ladder)pawn(451,93,'#ae5443','Spear',-1);
+ if(animated&&state.role==='Archer'&&t>.15&&t<.8){p.fillStyle='#f4dc9e';p.fillRect(225+t*190,63,18,3)}
+ p.fillStyle='#f5ead6';p.font='16px Georgia';p.textAlign='center';p.fillText(state.fallback?'KEEP DOOR':state.ram?'GATEHOUSE':state.role==='Knight'?'LOWER WARD':'EAST WALL',320,132);
+ }
+ const start=performance.now();function frame(now){if(!canvas.isConnected)return;const t=Math.min(1,(now-start)/660);paint(t);if(t<1)requestAnimationFrame(frame)}
+ if(animated&&!reduced)requestAnimationFrame(frame);else paint(0);
+}
+function render(resolved){
+ const scene=encounter(state),s=state;
+ const supply=s.role==='Archer'?' · Ammo '+s.ammo+(s.weapon==='Crossbow'?(s.loaded?' · Loaded':' · Unloaded'):''):'';
+ play.innerHTML='<small>'+s.role+' · Bell '+(s.turn+1)+' / 6</small><h2>'+scene.title+'</h2><canvas width="640" height="150" aria-label="Blue garrison facing the red siege company"></canvas><div class="stats">'+s.weapon+' · Health '+s.hp+'/3 · Stamina '+s.stamina+'/3'+supply+'</div>';
+ if(resolved){
+ play.innerHTML+='<p>'+resolved.result+'</p><aside><strong>Reading the field</strong><br>'+scene.reading+'</aside><button class="gold" id="next">'+(s.ending?'Read the chronicle':'Next bell →')+'</button>';
+ play.querySelector('#next').onclick=()=>{if(s.ending)finish();else{s.turn++;render()}};
+ }else{
+ play.innerHTML+='<p>'+scene.report+'</p>';
+ scene.cards.forEach(card=>{const b=document.createElement('button');b.textContent=card.name;b.disabled=!card.available;b.onclick=()=>{apply(s,card);render(card)};play.append(b)});
+ }
+ document.body.classList.add('battle');field(!!resolved);window.scrollTo(0,0);
+}
+function finish(){
+ play.innerHTML='<small>Chronicle of Frostmere</small><h2>'+state.ending+'</h2><p>'+state.log.at(-1)+'</p><details><summary>Your six dispatches</summary><ol>'+state.log.map(x=>'<li>'+x+'</li>').join('')+'</ol></details><button class="gold">Choose another post →</button>';
+ play.querySelector('button').onclick=()=>{document.body.classList.remove('battle');setup()};window.scrollTo(0,0)
+}
+setup();
