@@ -6,7 +6,7 @@ const descriptions = {
  Crossbow:'Heavy bolt cards · Fire one loaded bolt, then find time to reload.'
 };
 function recruit(role, weapon) {
- return {role,weapon,turn:0,hp:3,stamina:3,ammo:weapon==='Longbow'?5:3,loaded:true,log:[]};
+ return {role,weapon,turn:0,hp:3,stamina:3,ammo:weapon==='Longbow'?5:3,loaded:true,log:[],learning:[]};
 }
 function encounter(s) {
  const sword=s.weapon==='Longsword', bow=s.weapon==='Longbow';
@@ -71,7 +71,7 @@ function finale(s){
 const play=document.getElementById('play');
 let state;
 function setup(){
- play.innerHTML='<h2>Choose your post</h2><p>Six bells until relief. Hold the outer gate, or save the keep when the wall falls.</p><label for="role">Company</label><select id="role"><option>Knight</option><option>Archer</option></select><label for="kit">Weapon</label><select id="kit"></select><aside id="brief"></aside><button class="gold" id="start">Enter the siege →</button>';
+ play.innerHTML='<h2>Choose your post</h2><p>Read six dispatches, interpret their meaning and choose your tactics. After the siege, use the same language in six new sentences. Hold the gate or save the keep until relief arrives.</p><label for="role">Company</label><select id="role"><option>Knight</option><option>Archer</option></select><label for="kit">Weapon</label><select id="kit"></select><aside id="brief"></aside><button class="gold" id="start">Enter the siege →</button>';
  const role=play.querySelector('#role'), kit=play.querySelector('#kit');
  function describe(){play.querySelector('#brief').textContent=descriptions[kit.value]}
  function equip(){kit.innerHTML=weapons[role.value].map(w=>'<option>'+w+'</option>').join('');describe()}
@@ -117,12 +117,86 @@ function render(resolved){
  play.querySelector('#next').onclick=()=>{if(s.ending)finish();else{s.turn++;render()}};
  }else{
  play.innerHTML+='<p>'+scene.report+'</p>';
- scene.cards.forEach(card=>{const b=document.createElement('button');b.textContent=card.name;b.disabled=!card.available;b.onclick=()=>{apply(s,card);render(card)};play.append(b)});
+ showLanguageCheck(scene);
  }
  document.body.classList.add('battle');field(!!resolved);window.scrollTo(0,0);
 }
 function finish(){
- play.innerHTML='<small>Chronicle of Frostmere</small><h2>'+state.ending+'</h2><p>'+state.log.at(-1)+'</p><details><summary>Your six dispatches</summary><ol>'+state.log.map(x=>'<li>'+x+'</li>').join('')+'</ol></details><button class="gold">Choose another post →</button>';
- play.querySelector('button').onclick=()=>{document.body.classList.remove('battle');setup()};window.scrollTo(0,0)
+ play.innerHTML='<small>Chronicle of Frostmere</small><h2>'+state.ending+'</h2><p>'+state.log.at(-1)+'</p><details><summary>Your six dispatches</summary><ol>'+state.log.map(x=>'<li>'+x+'</li>').join('')+'</ol></details><p>Dispatches understood on the first attempt · '+state.learning.filter(x=>x.firstTry).length+'/6</p><button class="gold">Practise the language →</button>';
+ play.querySelector('button').onclick=startPractice;window.scrollTo(0,0)
 }
+
+const lessons = {"Knight":[["The red shields are giving ground, though their banner still flies above the stair.","What can you safely infer?","The enemy is withdrawing locally while retaining a foothold.","The enemy has abandoned the entire stair.","The banner proves that reinforcements have arrived.","Though introduces a contrast. Giving ground describes a local retreat, while still signals continuing control. Neither total withdrawal nor reinforcements follows.","The scouts fell back, ___ they retained the ridge.","though","therefore","unless"],["Wren will lead a sortie provided you hold the landing.","Which order preserves the condition in this proposal?","Hold the landing while Wren leads the sortie.","Join Wren in the sortie and leave the landing.","Wait for Wren to return before taking the landing.","Provided means on condition that. Holding the landing is required during the sortie. Joining it or arriving afterwards fails to satisfy that condition.","You may cross the bridge ___ the sentry remains at his post.","provided","despite","whereas"],["The company receives safe passage only if its champion wins the bout.","What is the status of winning?","It is necessary for the promised passage.","It is optional if the challenge is accepted.","It is guaranteed once the company requests passage.","Only if introduces a necessary condition. Accepting a challenge does not establish victory. The company refers to the blue company here.","The messenger may enter only if he ___ the seal.","shows","would show","had shown"],["The last blue company is still outside, even if the herald has granted passage.","Which distinction matters?","Permission to enter does not mean entry has happened.","The company has refused the herald’s offer.","The company has already reached the inner yard.","Even if leaves the main statement true in either case. A pledge concerns permission, whereas still outside describes the current location.","Even if the captain agrees, the gate ___ closed until dawn.","remains","would have remained","had remained"],["To concede the outer ward is to give up that ground deliberately.","Which order has the closest meaning?","Yield the outer ward and establish a position further back.","Contest the outer ward until it is recaptured.","Send reinforcements to preserve the outer ward.","Concede means yield or acknowledge a loss. Here it describes a deliberate territorial withdrawal. Contest and preserve imply attempts to hold or regain the position.","Outnumbered, the guard chose to ___ the bridge and regroup.","concede","reinforce","reclaim"],["Hold your position until relief arrives.","When does this instruction allow the defence to end?","When reinforcements reach the position.","As soon as reinforcements are expected.","Whenever withdrawing becomes more comfortable.","Until marks the endpoint of an obligation. Relief means reinforcements in this military context. Expectation and arrival are different events.","Maintain the watch ___ the replacement unit arrives.","until","since","despite"]],"Archer":[["The ladder company reaches the wall unless challenged.","Which paraphrase preserves the warning?","If nobody intervenes, the ladder company will reach the wall.","The company can reach the wall only after being challenged.","Intervening guarantees that the entire assault ends.","Unless means if not. The warning predicts what happens without intervention. It makes no promise about the entire assault.","The beacon will remain dark ___ someone lights it.","unless","although","whereas"],["The shield bearer can escort you, provided you accept the loss of his post.","What follows from accepting the escort?","The stair will lose the protection of that shield bearer.","Another guard automatically replaces him at the stair.","The escort is available while he also guards the stair.","Provided introduces a condition. The same person must leave his post to escort you. No replacement is promised in this sentence.","The squad may advance, ___ its flank remains covered.","provided","despite","whereas"],["Only the advance guard clears the parapet.","What does only restrict?","The group that reaches the wall.","The time at which the entire army arrives.","The number of arrows carried by the defenders.","Only limits the subject to the advance guard. Clear the parapet means get over the top of the wall. It does not refer to removing defenders.","The report mentions ___ one company, so do not assume a second.","only","even","still"],["The sortie will advance only on your signal.","Which interpretation avoids an unsupported assumption?","The sortie waits for your signal before advancing.","The sortie has already advanced because it is ready.","The sortie advances unless you signal it to stop.","Only on makes your signal a prerequisite. Readiness is not evidence that the sortie has begun. A stop signal would reverse the stated instruction.","The patrol is ready but has ___ to receive permission.","yet","already","still"],["The runner can complete one errand before the final bell.","Which request fits the stated limit?","Choose the single errand most useful to the final defence.","Send the runner on two errands because both are urgent.","Assume the runner will finish a second errand after returning.","One restricts capacity, and before the final bell sets the deadline. Urgency does not add time or establish an extra journey.","The warning must reach them ___ the gate closes.","before","despite","during"],["Hold the wall until relief arrives, even if the outer yard falls.","Which event ends the stated obligation?","The arrival of reinforcements.","The loss of the outer yard.","The expectation that reinforcements may arrive.","Until sets the endpoint. Even if says the obligation continues despite the possible loss of the yard. Relief means reinforcements here.","Keep the beacon lit ___ the road becomes impassable.","even if","as soon as","until"]]};
+function lessonFor(s){return lessons[s.role][s.turn]}
+function showLanguageCheck(scene){
+ const lesson=lessonFor(state);
+ const panel=document.createElement('aside');
+ panel.className='language-check';
+ panel.innerHTML='<small>Read the dispatch · '+(state.turn+1)+'/6</small><blockquote></blockquote><p></p><div class="answers"></div><p class="feedback" role="status"></p><div class="unlock"></div>';
+ panel.querySelector('blockquote').textContent=lesson[0];
+ panel.querySelector('p').textContent=lesson[1];
+ const answerBox=panel.querySelector('.answers'),feedback=panel.querySelector('.feedback');
+ let attempts=0, solved=false;
+ for(let n=0;n<3;n++){
+  const index=(n+state.turn+1)%3;
+  const button=document.createElement('button');
+  button.textContent=lesson[2+index];
+  button.onclick=()=>{
+   if(solved)return;
+   attempts++;
+   button.disabled=true;
+   if(index!==0){
+    feedback.textContent='Read the evidence again. '+lesson[5];
+    panel.classList.add('needs-review');
+    return;
+   }
+   solved=true;
+   state.learning.push({firstTry:attempts===1,lesson:state.turn});
+   answerBox.querySelectorAll('button').forEach(b=>b.disabled=true);
+   feedback.textContent=(attempts===1?'Correct. ':'Meaning recovered. ')+lesson[5];
+   const next=document.createElement('button');next.className='gold';next.textContent='Choose your tactic →';
+   next.onclick=()=>{panel.remove();showTactics(scene)};
+   panel.querySelector('.unlock').append(next);
+  };
+  answerBox.append(button);
+ }
+ play.append(panel);
+}
+function showTactics(scene){
+ const label=document.createElement('p');label.textContent='Choose your tactic. Consider your weapon, allies and remaining resources.';play.append(label);
+ scene.cards.forEach(card=>{
+  const button=document.createElement('button');button.textContent=card.name;button.disabled=!card.available;
+  button.onclick=()=>{apply(state,card);render(card)};play.append(button)
+ });
+}
+function startPractice(){
+ let item=0,correct=0;
+ function question(){
+  const lesson=lessons[state.role][item];
+  play.innerHTML='<small>After the siege · Transfer practice '+(item+1)+'/6</small><h2>Use it in a new order</h2><p>Complete the new sentence. Each answer is recorded once.</p><blockquote></blockquote><div id="practice-options"></div><p id="practice-feedback" role="status"></p><div id="practice-next"></div>';
+  play.querySelector('blockquote').textContent=lesson[6];
+  for(let n=0;n<3;n++){
+   const index=(n+item+2)%3,button=document.createElement('button');
+   button.textContent=lesson[7+index];
+   button.onclick=()=>{
+    play.querySelectorAll('#practice-options button').forEach(b=>b.disabled=true);
+    if(index===0)correct++;
+    play.querySelector('#practice-feedback').textContent=(index===0?'Correct. ':'The answer is “'+lesson[7]+'”. ')+lesson[5];
+    const next=document.createElement('button');next.className='gold';next.textContent=item===5?'See your learning result':'Next sentence →';
+    next.onclick=()=>{item++;if(item<6)question();else result()};
+    play.querySelector('#practice-next').append(next);
+   };
+   play.querySelector('#practice-options').append(button);
+  }
+  window.scrollTo(0,0);
+ }
+ function result(){
+  play.innerHTML='<small>English debrief</small><h2>'+correct+' / 6 in new contexts</h2><p>Dispatches understood on the first attempt · '+state.learning.filter(x=>x.firstTry).length+'/6</p><p>Review the meanings below, then try the other class for a different set of orders.</p><div id="review-notes"></div><button class="gold" id="restart">Choose another post →</button>';
+  lessons[state.role].forEach(lesson=>{const p=document.createElement('p');p.textContent=lesson[5];play.querySelector('#review-notes').append(p)});
+  play.querySelector('#restart').onclick=()=>{document.body.classList.remove('battle');setup()};
+  window.scrollTo(0,0);
+ }
+ question();
+}
+
 setup();
